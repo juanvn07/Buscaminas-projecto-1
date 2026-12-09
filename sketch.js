@@ -1,4 +1,3 @@
-
 'use strict';
 
 const SIZE = 20;
@@ -12,28 +11,38 @@ let previousStatusLine = '';
 let history = [];
 let firstClick = true;
 
+// Capas Quadrille de los estados finales.
 let endingEffect = null;
 let endingSparkle = null;
 let previousGameState = 'playing';
-let sparkle;
 let effectOptions;
 
+// Crea el símbolo final únicamente en las celdas que contienen minas.
 function makeMineEffect(symbol) {
   const effect = createQuadrille(SIZE, SIZE);
-
   mines.visit(
     ({ row, col }) => effect.fill(row, col, symbol),
     '💣'
   );
-
   return effect;
+}
+
+// Crea una función de brillo independiente para cada celda con una mina.
+function makeSparkleCell() {
+  const own = random(TWO_PI);
+
+  return function (o) {
+    noStroke();
+    fill('#e07a5f');
+    circle(0, 0, CELL * (0.5 + 0.3 * sin(o.t + own)));
+  };
 }
 
 function makeMineSparkle() {
   const effect = createQuadrille(SIZE, SIZE);
 
   mines.visit(
-    ({ row, col }) => effect.fill(row, col, sparkle),
+    ({ row, col }) => effect.fill(row, col, makeSparkleCell()),
     '💣'
   );
 
@@ -41,40 +50,40 @@ function makeMineSparkle() {
 }
 
 function setup() {
-  Quadrille.cellLength = CELL;
+  window.__buscaminasSetupStarted = true;
+  try {
+    if (typeof createQuadrille !== 'function' || typeof drawQuadrille !== 'function') {
+      throw new Error('No se pudo iniciar Quadrille. Comprueba que la biblioteca haya cargado.');
+    }
 
-  const canvas = createCanvas(SIZE * CELL, SIZE * CELL);
-  canvas.parent('game');
-  canvas.elt.addEventListener('contextmenu', event => {
-    event.preventDefault();
-  });
+    Quadrille.cellLength = CELL;
 
-  veilPicker = createColorPicker(VEIL_TONE);
-  veilPicker.parent('controls');
-  veilPicker.id('veil-color');
-  veilPicker.input(hide);
+    const canvas = createCanvas(SIZE * CELL, SIZE * CELL);
+    canvas.parent('game');
+    canvas.elt.addEventListener('contextmenu', event => {
+      event.preventDefault();
+    });
 
-  statusLine = select('#status');
+    veilPicker = createColorPicker(VEIL_TONE);
+    veilPicker.parent('controls');
+    veilPicker.id('veil-color');
+    veilPicker.input(hide);
 
-  effectOptions = { t: 0, origin: CENTER };
+    statusLine = select('#status');
 
-  sparkle = Quadrille.factory(() => {
-    const own = random(TWO_PI);
+    // El mismo reloj se comparte con todas las celdas que ejecutan sparkle.
+    effectOptions = { t: 0, origin: CENTER };
 
-    return function (o) {
-      noStroke();
-      fill('#e07a5f');
-      circle(
-        0,
-        0,
-        CELL * (0.5 + 0.3 * sin(o.t + own))
-      );
-    };
-  });
-
-  deal();
+    deal();
+    window.__buscaminasReady = true;
+  } catch (error) {
+    console.error(error);
+    if (typeof showLoadError === 'function') {
+      showLoadError(error && error.message ? error.message : 'no se pudo iniciar el juego');
+    }
+    noLoop();
+  }
 }
-
 function deal() {
   mines = createQuadrille(SIZE, SIZE, MINES, '💣');
   counts = createQuadrille(SIZE, SIZE);
@@ -93,11 +102,9 @@ function deal() {
   flags = createQuadrille(SIZE, SIZE);
   history = [];
   firstClick = true;
-
   endingEffect = null;
   endingSparkle = null;
   previousGameState = 'playing';
-
   if (effectOptions) effectOptions.t = 0;
 
   hide();
@@ -168,7 +175,6 @@ function draw() {
 
   drawQuadrille(mines);
   drawQuadrille(counts);
-
   drawQuadrille(veil, {
     outline: color('lime')
   });
@@ -191,6 +197,7 @@ function draw() {
 
   const state = status();
 
+  // Crear los dos Quadrille una sola vez al cambiar a un estado final.
   if (state !== previousGameState) {
     previousGameState = state;
     effectOptions.t = 0;
@@ -198,20 +205,18 @@ function draw() {
     if (state === 'boom') {
       endingEffect = makeMineEffect('💥');
       endingSparkle = makeMineSparkle();
-
     } else if (state === 'cleared') {
       endingEffect = makeMineEffect('✨');
       endingSparkle = makeMineSparkle();
-
     } else {
       endingEffect = null;
       endingSparkle = null;
     }
   }
 
+  // Dibujar el brillo animado y luego el símbolo, ambos solo sobre las minas.
   if (endingSparkle) {
     effectOptions.t += 0.08;
-
     drawQuadrille(endingSparkle, {
       options: effectOptions,
       tileDisplay: null,
@@ -220,9 +225,7 @@ function draw() {
   }
 
   if (endingEffect) {
-    drawQuadrille(endingEffect, {
-      outlineWeight: 0
-    });
+    drawQuadrille(endingEffect, { outlineWeight: 0 });
   }
 
   const mistakes = Quadrille.diff(flags, mines).order;
@@ -241,8 +244,7 @@ function draw() {
 }
 
 function mousePressed(event) {
-  const rightClick =
-    event?.button === 2 || mouseButton === RIGHT;
+  const rightClick = event?.button === 2;
 
   const row = veil.mouseRow;
   const col = veil.mouseCol;

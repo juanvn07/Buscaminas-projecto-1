@@ -120,9 +120,6 @@
     }
   </style>
 
-  <script src="https://cdn.jsdelivr.net/npm/p5@2.3.2/lib/p5.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/p5.sound@0.4.1/dist/p5.sound.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/p5.quadrille/dist/p5.quadrille.min.js"></script>
 </head>
 
 <body>
@@ -137,6 +134,51 @@
     </div>
   </main>
 
-  <script src="sketch.js"></script>
+  <script>
+    window.__buscaminasSetupStarted = false;
+    window.__buscaminasReady = false;
+
+    window.showLoadError = function (message) {
+      const status = document.getElementById('status');
+      if (status) status.textContent = 'Error: ' + message;
+      console.error('[Buscaminas]', message);
+    };
+
+    // Captura errores de ejecución y de sintaxis, indicando el archivo y la línea.
+    window.addEventListener('error', function (event) {
+      if (event.message) {
+        const file = event.filename ? event.filename.split('/').pop() : 'JavaScript';
+        const line = event.lineno ? ' (línea ' + event.lineno + ')' : '';
+        window.showLoadError(file + ': ' + event.message + line);
+      }
+    });
+
+    window.addEventListener('unhandledrejection', function (event) {
+      const reason = event.reason;
+      window.showLoadError(reason && reason.message ? reason.message : 'falló una operación del navegador');
+    });
+
+    // Si setup nunca comienza, explica qué dependencia o archivo falta.
+    window.addEventListener('load', function () {
+      window.setTimeout(function () {
+        if (window.__buscaminasSetupStarted) return;
+
+        if (!window.p5) {
+          window.showLoadError('p5.js no se cargó. Comprueba tu conexión a Internet.');
+        } else if (typeof window.createQuadrille !== 'function' || typeof window.drawQuadrille !== 'function') {
+          window.showLoadError('Quadrille no se cargó. Comprueba tu conexión a Internet.');
+        } else {
+          window.showLoadError('sketch.js no inició. Extrae el ZIP y deja index.html y sketch.js juntos en la misma carpeta.');
+        }
+      }, 5000);
+    });
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"
+          onerror="showLoadError('No se pudo descargar p5.js. Comprueba tu conexión a Internet.')"></script>
+  <script src="https://cdn.jsdelivr.net/npm/p5.quadrille@3.6.0/dist/p5.quadrille.min.js"
+          onerror="showLoadError('No se pudo descargar Quadrille. Comprueba tu conexión a Internet.')"></script>
+  <script src="sketch.js"
+          onerror="showLoadError('No se encontró sketch.js. Extrae el ZIP completo y conserva ambos archivos juntos.')"></script>
 </body>
 </html>
